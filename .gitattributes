@@ -6,3 +6,7 @@ templates/* linguist-vendored
 /klang.h text eol=lf
 /templates/juce/effect/Source/klang.h text eol=lf
 /templates/juce/synth/Source/klang.h text eol=lf
+
+# Match the native SDK instrument sources across workstations.
+/examples/ModalResonator.k text eol=lf
+/examples/TB303.k text eol=lf
