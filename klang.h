@@ -143,7 +143,7 @@ namespace klang {
 		}
 		bool below(unsigned char M, unsigned char m, unsigned char b) const { return !atLeast(M, m, b); }
 	}
-	static constexpr version = { 0, 7, 15, KLANG_DEBUG };
+	static constexpr version = { 0, 7, 16, KLANG_DEBUG };
 
 	/// Klang mode identifiers (e.g. averages, level following)
 	enum Mode { Peak, RMS, Mean };
@@ -1119,6 +1119,8 @@ namespace klang {
 
 	struct relative;
 
+	struct Control;
+
 	/// A mono audio signal (equivalent to a float).
 	struct signal {
 		float value;
@@ -1160,6 +1162,15 @@ namespace klang {
 		signal& operator*=(const signal& x) { value *= x.value; return *this; }
 		/// Divide signal by another signal.
 		signal& operator/=(const signal& x) { value /= x.value; return *this; }
+
+		/// Add the current value of a UI control to the signal.
+		signal& operator+=(const Control& x);
+		/// Subtract the current value of a UI control from the signal.
+		signal& operator-=(const Control& x);
+		/// Multiply the signal by the current value of a UI control.
+		signal& operator*=(const Control& x);
+		/// Divide the signal by the current value of a UI control.
+		signal& operator/=(const Control& x);
 
 		/// Add the specified amount to the signal.
 		signal& operator+=(float x) { value += x; return *this; }
@@ -1480,8 +1491,6 @@ namespace klang {
 		increment& operator=(float in) { amount = in; return *this; }
 	};
 
-	struct Control;
-
 	/// A signal used as a control parameter.
 	struct param : public signal {
 		param(constant in) : signal(in.f) {}
@@ -1578,7 +1587,7 @@ namespace klang {
 	/// Matrix processor
 	//template<int X, int Y = X>
 	struct Matrix {
-		float v[4][4] = { 0 };
+		float v[4][4] = { };
 
 		float* operator[](int col) { return v[col]; }
 		const float* operator[](int col) const { return v[col]; }
@@ -1910,6 +1919,11 @@ namespace klang {
 		template<typename TYPE, std::enable_if_t<std::is_arithmetic_v<TYPE>, int> = 0>
 		Control& operator<<(TYPE input) { return operator=(input); }
 	};
+
+	inline signal& signal::operator+=(const Control& x) { return operator+=(x.value); }
+	inline signal& signal::operator-=(const Control& x) { return operator-=(x.value); }
+	inline signal& signal::operator*=(const Control& x) { return operator*=(x.value); }
+	inline signal& signal::operator/=(const Control& x) { return operator/=(x.value); }
 
 	const Control::Size Automatic = { -1, -1, -1, -1 };
 	const Control::Options NoOptions;
@@ -2783,8 +2797,8 @@ namespace klang {
 		public:
 			int size = 0;
 
-			buffer(int size = 1, float initial = 0.f) : size(size), ptr(new klang::buffer(size, initial)) {}
-			buffer(const klang::buffer& buffer) : size(buffer.size), ptr(new klang::buffer(buffer.size)) { *ptr = buffer; };
+			buffer(int size = 1, float initial = 0.f) : ptr(new klang::buffer(size, initial)), size(size) {}
+			buffer(const klang::buffer& buffer) : ptr(new klang::buffer(buffer.size)), size(buffer.size) { *ptr = buffer; };
 			//buffer(klang::buffer* buffer) : size(buffer->size), ptr(new klang::buffer(buffer->data(), buffer->size)) { };
 			virtual ~buffer() { ptr.reset(); };
 
@@ -3875,6 +3889,14 @@ namespace klang {
 	}
 
 	// Extend common standard unary maths overload sets for Klang wrapper types.
+    /// Flow an audio output through a float unary stage, evaluating it once.
+    template<class OUTPUT, std::enable_if_t<
+        std::is_base_of_v<Generic::Output<signal>,OUTPUT>,int> = 0>
+    inline signal operator>>(OUTPUT& source, UnaryFunction& function) {
+        signal value = source;
+        return function(value);
+    }
+
 	/// Return the C++ remainder for integers and the floating-point remainder otherwise.
 	template<typename LEFT, typename RIGHT, std::enable_if_t<
 		std::is_arithmetic_v<LEFT> && std::is_arithmetic_v<RIGHT>, int> = 0>
@@ -3990,6 +4012,12 @@ namespace detail {
     template<class OPERATION>
     inline signal operator>>(signal left, const TernaryMath<OPERATION>& stage) {
         return OPERATION{}(float(left), stage.middle, stage.right);
+    }
+
+    struct live_power { Generic::Output<signal>& exponent; };
+    inline signal operator>>(signal base, live_power stage) {
+        signal exponent = stage.exponent;
+        return pow_operation{}(float(base), float(exponent));
     }
 
     /// Route values to parameter inlets while preserving native template sinks.
@@ -5553,7 +5581,12 @@ using detail::operator<<;
 		}
 	};
 
-	struct Sound : Effect { };
+	/// Sound mini-plugin (mono). Input is available through `in`, but is silent
+	/// unless a model explicitly routes it to `out` or `debug`.
+	struct Sound : Effect {
+		using Effect::process;
+		void process() override { out = 0; }
+	};
 
 	/// Base class for synthesiser notes
 	template<class SYNTH>
@@ -6089,7 +6122,12 @@ using detail::operator<<;
 
 		};
 
-		struct Sound : Effect { };
+		/// Sound mini-plugin (stereo). Input is available through `in`, but is
+		/// silent unless a model explicitly routes it to `out` or `debug`.
+		struct Sound : Effect {
+			using Effect::process;
+			void process() override { out = 0; }
+		};
 
 		struct Synth;
 
@@ -6207,6 +6245,7 @@ using detail::operator<<;
 			// post processing (see Effect::process)
 			virtual void process() override { out = in; }
 			virtual void process(buffer buffer) override { Effect::process(buffer); }
+			virtual void process(interleaved::buffer buffer) override { Effect::process(buffer); }
 
 			virtual bool playing() const {
 				for (unsigned int n = 0; n < notes.count; n++)
@@ -8079,6 +8118,12 @@ using detail::operator<<;
 		using namespace Filters;
 		using namespace Filters::Biquad;
 	};
+
+    /// Bind a live exponent, evaluated once when a base is routed through it.
+    /// Example: signal(2.71828) >> pow(vline) >> out;
+    template<class OUTPUT, std::enable_if_t<
+        std::is_base_of_v<Generic::Output<signal>, OUTPUT> && !std::is_const_v<OUTPUT>, int> = 0>
+    inline detail::live_power pow(OUTPUT& exponent) { return {exponent}; }
 
 	namespace minimal {
 		using namespace klang;

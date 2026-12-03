@@ -166,15 +166,25 @@ void KlangSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         buffer.clear (i, 0, buffer.getNumSamples());
 
     // KLANG : pass MIDI to synth
-    for (const auto& message : midiMessages)
-        subtractive.input(message.data[0], message.data[1], message.data[2]);
+    for (const auto& message : midiMessages) {
+        const auto status = message.data[0];
+        const auto data1 = message.numBytes > 1 ? message.data[1] : 0;
+        const auto data2 = message.numBytes > 2 ? message.data[2] : 0;
+        const auto type = status & 0xf0;
+        if (type == 0x90 && data2 > 0)
+            subtractive.noteOn(data1, data2 / 127.0f);
+        else if (type == 0x80 || type == 0x90)
+            subtractive.noteOff(data1, data2 / 127.0f);
+        else
+            subtractive.onMIDI(status, data1, data2);
+    }
 
     // KLANG : copy parameters to synth
     for (unsigned int c = 0; c < subtractive.controls.size(); c++)
         subtractive.controls[c].setNormalised(getParameters()[c]->getValue());
 
     // KLANG : generate + process audio
-    subtractive.output((float**)buffer.getArrayOfWritePointers(), buffer.getNumSamples());
+    subtractive.process((float**)buffer.getArrayOfWritePointers(), buffer.getNumSamples());
 
     // KLANG : copy parameters from synth (may have changed during process)
     for (unsigned int c = 0; c < subtractive.controls.size(); c++)
