@@ -15,7 +15,6 @@ public:
     template<class TYPE>
     KSound(TYPE* sound) : sound(sound) {
         parameters = sound->controls;
-        parameters.groups = sound->controls.groups;
         presets = sound->presets;
 
         if (klang::graph.isActive())
@@ -30,14 +29,21 @@ public:
 
     void process(const float** inputBuffers, float** outputBuffers, int numSamples) override {
         klang::fs = sampleRate;
-        // A Sound generates audio independently of host input.
-        memset(outputBuffers[0], 0, numSamples * sizeof(float));
-        memset(outputBuffers[1], 0, numSamples * sizeof(float));
+        // Seed Klang's processing buffer with the optional reference input.
+        // Sound's default process() clears its output, so input is only audible
+        // when the model explicitly uses it.
+        if (inputBuffers) {
+            memcpy(outputBuffers[0], inputBuffers[0], numSamples * sizeof(float));
+            memcpy(outputBuffers[1], inputBuffers[1], numSamples * sizeof(float));
+        } else {
+            memset(outputBuffers[0], 0, numSamples * sizeof(float));
+            memset(outputBuffers[1], 0, numSamples * sizeof(float));
+        }
 
         if (sound) {
             const int nbParameters = std::min(parameters.count, sound.controls());
             for (int p = 0; p < nbParameters; p++)
-                sound.control(p) = parameters[p];
+                sound.control(p) = static_cast<float>(parameters[p]);
 
             // wrap in klang buffer
             klang::buffer buffers[] = {
@@ -111,4 +117,3 @@ private:
         klang::stereo::Sound* stereo = nullptr;
     } sound;
 };
-

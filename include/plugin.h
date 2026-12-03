@@ -13,6 +13,7 @@
 
 #include <string>
 #include "klang.h"
+#include "miniplugin.h"
 
 #pragma once
 
@@ -41,11 +42,17 @@ namespace klang { struct Graph; struct Console; }
 
 #if defined(_WIN32)
 #define PTR_FUNCTION   __declspec(dllexport) void* __stdcall
+#define CONTROLS_FUNCTION __declspec(dllexport) const MiniPlugin::Parameters* __stdcall
+#define STRING_FUNCTION __declspec(dllexport) const char* __stdcall
+#define FLOAT_FUNCTION  __declspec(dllexport) float __stdcall
 #define UINT_FUNCTION   __declspec(dllexport) unsigned int __stdcall
 #define INT_FUNCTION   __declspec(dllexport) int __stdcall
 #define VOID_FUNCTION  __declspec(dllexport) void __stdcall
 #else
 #define PTR_FUNCTION   void*
+#define CONTROLS_FUNCTION const MiniPlugin::Parameters*
+#define STRING_FUNCTION const char*
+#define FLOAT_FUNCTION float
 #define UINT_FUNCTION   unsigned int
 #define INT_FUNCTION   int
 #define VOID_FUNCTION  void
@@ -53,8 +60,14 @@ namespace klang { struct Graph; struct Console; }
 
 #define PLUGIN(CLASS)                                                                                                       \
 extern "C" {                                                                                                                \
+    UINT_FUNCTION getMiniPluginABIVersion() { return MiniPlugin::ABI_VERSION; }                                              \
+                                                                                                                            \
     UINT_FUNCTION getVersion() { return *(unsigned int*)(&klang::version); }                                                \
-																															\
+	                                                                                                                        \
+    CONTROLS_FUNCTION getControls(void* plugin) {                                                                           \
+        return plugin ? &((CLASS*)plugin)->parameters : nullptr;                                                            \
+    }                                                                                                                       \
+																											\
     VOID_FUNCTION getBackground(void** data, int* size) {                                                                   \
         *data = (void*)Background::data;                                                                                    \
         *size = Background::size;                                                                                           \
@@ -183,98 +196,8 @@ namespace DSP {
 
 namespace MiniPlugin
 {
-    using klang::Text;
-    using klang::Caption;
-    using klang::Array;
-    using klang::Control;
-    typedef klang::Control Parameter;
-
-    using klang::Dial;
-    using klang::Button;
-    using klang::Toggle;
-    using klang::Slider;
-
     using klang::Preset;
     using klang::Presets;
-
-	const Parameter::Size AUTO_SIZE = { -1, -1, -1, -1 };
-	
-    struct Parameters : Array<Parameter, 128>
-    {
-		float value[128] = { 0 }; // 128 * 4 bytes (512 bytes)
-        Array<Control::Group, 10> groups;
-
-        void operator+= (const Parameter& control) {
-            items[count++] = control;
-        }
-
-        bool inGroup(int index) {
-            for (unsigned int g = 0; g < groups.count; g++) {
-                if (groups[g].contains(index))
-                    return true;
-            }
-            return false;
-        }
-
-        const Control::Group* getGroup(int index) {
-            for (unsigned int g = 0; g < groups.count; g++) {
-                if (groups[g].contains(index))
-                    return &groups[g];
-            }
-            return nullptr; // Not found
-        }
-
-        void operator= (const Parameters& controls) {
-            for (int c = 0; c < 128 && controls[c].type != Parameter::NONE; c++)
-                operator+=(controls[c]);
-        }
-
-        void operator= (const klang::Controls& controls) {
-            for (int c = 0; c < 128 && controls[c].type != Parameter::NONE; c++)
-                operator+=(controls[c]);
-        }
-
-        void operator=(std::initializer_list<Parameter> controls) {
-            for (auto control : controls)
-                operator+=(control);
-        }
-
-        void add(const char* name, Parameter::Type type = Parameter::ROTARY, float min = 0.f, float max = 1.f, float initial = 0.f, Parameter::Size size = AUTO_SIZE) {
-            items[count].name = name;
-            items[count].type = type;
-            items[count].min = min;
-            items[count].max = max;
-            items[count].initial = initial;
-            items[count].size = size;
-            items[count++].value = initial;
-        }
-
-        void add(const char* name, Parameter::Type type, std::initializer_list<const char*> options, Parameter::Size size = AUTO_SIZE) {
-            items[count].name = name;
-            items[count].type = type;
-            items[count].min = 0.f;
-            items[count].max = (float)options.size() - 1;
-            items[count].initial = 0;
-            auto option = options.begin();
-            while (option != options.end()) {
-                items[count].options.add(Caption::from(*option));
-                option++;
-            }
-            items[count].size = size;
-            items[count++].value = 0;
-        }
-
-        bool changed() {
-            bool changed = false;
-            for (unsigned int c = 0; c < count; c++) {
-                if (items[c].value != value[c]) {
-                    value[c] = items[c].value;
-                    changed = true;
-                }
-            }
-            return changed;
-        }
-    };
 
     struct Debug {
         const float* buffer = nullptr;
@@ -376,4 +299,3 @@ namespace MiniPlugin
     };
 
 } // namespace MiniPlugin
-

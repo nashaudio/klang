@@ -18,10 +18,7 @@ public:
     {
     public:
         // constructor (initialise variables, etc.)
-        Note(MiniPlugin::Synth* synth, typename SYNTH::Note* note) : MiniPlugin::Note(synth), note(note) {
-            parameters = synth->parameters;
-            presets = synth->presets;
-        }
+        Note(MiniPlugin::Synth* synth, typename SYNTH::Note* note) : MiniPlugin::Note(synth), note(note) {}
         ~Note() { delete note; } // destructor (clean up, free memory, etc.)
 
         KSynth* getSynth() { return (KSynth*)synth; }
@@ -64,7 +61,7 @@ public:
             if (note) {
                 const int nbParameters = std::min(parameters.count, note->controls.size());
                 for(int p=0; p<nbParameters; p++)
-                    note->controls[p] = parameters[p];
+                    note->controls[p] = static_cast<float>(parameters[p]);
 
                 // wrap in klang buffer
                 klang::buffer buffer[] = {
@@ -104,7 +101,6 @@ public:
             notes[n] = new Note<TYPE>(this, synth->notes[n]);
 
         parameters = synth->controls;
-        parameters.groups = synth->controls.groups;
         presets = synth->presets;
 
         if (klang::graph->isActive())
@@ -124,7 +120,7 @@ public:
         if (synth) {
             const int nbParameters = std::min(parameters.count, synth.controls());
             for(int p=0; p<nbParameters; p++)
-                synth.control(p) = parameters[p];
+                synth.control(p) = static_cast<float>(parameters[p]);
 
             // wrap in klang buffer
             klang::mono::buffer buffers[] = {
@@ -198,4 +194,3 @@ private:
         klang::stereo::Synth* stereo = nullptr;
     } synth;
 };
-

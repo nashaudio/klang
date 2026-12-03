@@ -17,7 +17,6 @@ public:
     template<class TYPE>
     KEffect(TYPE* effect) : effect(effect) {
         parameters = effect->controls;
-        parameters.groups = effect->controls.groups;
         presets = effect->presets;
 
         if (klang::graph.isActive())
@@ -37,7 +36,7 @@ public:
         if (effect) {
             const int nbParameters = std::min(parameters.count, effect.controls());
             for (int p = 0; p < nbParameters; p++)
-                effect.control(p) = parameters[p];
+                effect.control(p) = static_cast<float>(parameters[p]);
 
             // wrap in klang buffer
             klang::buffer buffers[] = {

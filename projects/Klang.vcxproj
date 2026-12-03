@@ -99,11 +99,15 @@ klang.cmd</Command>
     <ClInclude Include="..\..\..\..\release\klang\include\klang.h" />
     <ClInclude Include="..\..\..\..\release\klang\include\klang\tests.h" />
     <ClInclude Include="..\..\..\..\release\klang\include\KSynth.h" />
+    <ClInclude Include="..\..\..\..\release\klang\include\miniplugin.h" />
+    <ClInclude Include="..\..\..\..\release\klang\include\miniplugin.hpp" />
     <ClInclude Include="..\..\..\..\release\klang\include\plugin.h" />
     <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\dsp.h" />
     <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\KEffect.h" />
     <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\klang.h" />
     <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\KSynth.h" />
+    <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\miniplugin.h" />
+    <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\miniplugin.hpp" />
     <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\plugin.h" />
   </ItemGroup>
   <ItemGroup>

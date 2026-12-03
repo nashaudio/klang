@@ -28,6 +28,12 @@
     <ClInclude Include="..\..\..\..\release\klang\include\KSynth.h">
       <Filter>include</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\release\klang\include\miniplugin.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\release\klang\include\miniplugin.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\release\klang\include\plugin.h">
       <Filter>include</Filter>
     </ClInclude>
@@ -41,6 +47,12 @@
       <Filter>Klang Projects</Filter>
     </ClInclude>
     <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\KSynth.h">
+      <Filter>Klang Projects</Filter>
+    </ClInclude>
+    <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\miniplugin.h">
+      <Filter>Klang Projects</Filter>
+    </ClInclude>
+    <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\miniplugin.hpp">
       <Filter>Klang Projects</Filter>
     </ClInclude>
     <ClInclude Include="C:\Users\Chris Nash\Documents\Klang Projects\include\plugin.h">
