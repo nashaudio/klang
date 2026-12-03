@@ -21,8 +21,6 @@ const Table<double, 128> sin_lookup = [](double x) { return sin(x * 2 * pi / 128
 
 const Table<double, 4> val_lookup = { 0, 1, 2, 3 };
 
-
-
 struct FM : Synth {
 
 	struct MyNote : Note {
