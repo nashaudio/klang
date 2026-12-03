@@ -342,6 +342,10 @@ namespace MiniPlugin
         using GetControlFloatFunction = float (MINIPLUGIN_CALL*)(Handle sound, int index);
         using GetControlNameFunction = const char* (MINIPLUGIN_CALL*)(Handle sound, int index);
         using ProcessFunction = int (MINIPLUGIN_CALL*)(Handle sound, float** outputBuffers, int frameCount);
+        // Optional capabilities; their absence does not invalidate a Sound generator.
+        using ProcessWithInputFunction = int (MINIPLUGIN_CALL*)(Handle sound, const float** inputBuffers, float** outputBuffers, int frameCount);
+        using GetNumPresetsFunction = GetIntegerFunction;
+        using GetPresetNameFunction = GetControlNameFunction;
 
         using GetNumChannelsFunction = GetIntegerFunction;
         using GetNumControlsFunction = GetIntegerFunction;

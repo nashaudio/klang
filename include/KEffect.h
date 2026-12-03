@@ -18,6 +18,7 @@ public:
     KEffect(TYPE* effect) : effect(effect) {
         parameters = effect->controls;
         presets = effect->presets;
+        refreshParameters();
 
         if (klang::graph.isActive())
             debug.graph = klang::graph;
@@ -35,8 +36,7 @@ public:
 
         if (effect) {
             const int nbParameters = std::min(parameters.count, effect.controls());
-            for (int p = 0; p < nbParameters; p++)
-                effect.control(p) = static_cast<float>(parameters[p]);
+            applyParameterChanges();
 
             // wrap in klang buffer
             klang::buffer buffers[] = {
@@ -65,30 +65,47 @@ public:
             if (klang::debug.console.length)
                 debug.console = &klang::debug.console;
 
-            for (int p = 0; p < nbParameters; p++)
-                parameters[p].value = effect.control(p);
+            refreshParameters();
         }
     }
 
     void onControl(int parameter, float value) override {
         if (effect) {
+            applyParameterChanges();
+            if (parameter >= 0 && parameter < int(parameters.count)) {
+                parameters[parameter].set(value);
+                effect.control(parameter) = static_cast<float>(parameters[parameter]);
+            }
             if(effect.isMono())
                 effect.mono->onControl(parameter, value);
             else
                 effect.stereo->onControl(parameter, value);
+            refreshParameters();
         }
 	}
 
     void onPreset(int preset) override {
 		if (effect) {
+            applyParameterChanges();
 			if(effect.isMono())
 				effect.mono->onPreset(preset);
 			else
 				effect.stereo->onPreset(preset);
+            refreshParameters();
 		}
 	}
 
 private:
+    float published[128] {};
+    void applyParameterChanges() {
+        const unsigned int count = std::min(parameters.count, effect.controls());
+        for (unsigned int index = 0; index < count; ++index)
+            if (static_cast<float>(parameters[index]) != published[index]) effect.control(index) = static_cast<float>(parameters[index]);
+    }
+    void refreshParameters() {
+        const unsigned int count = std::min(parameters.count, effect.controls());
+        for (unsigned int index = 0; index < count; ++index) parameters[index].value = published[index] = effect.control(index);
+    }
     struct Effect {
         Effect(klang::mono::Effect* mono) : mono(mono) { }
         Effect(klang::stereo::Effect* stereo) : stereo(stereo) { }

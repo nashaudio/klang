@@ -1151,7 +1151,7 @@ struct KSynth : public SYNTH {
 	}
 
 	const klang::Control* getControl(int control) const {
-		return &controls.items[control];
+		return &controls[control];
 	}
 
 	int getControlCount() const {

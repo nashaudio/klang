@@ -25,11 +25,10 @@ public:
     
         void onStartNote(int pitch, float velocity) {
             if (note) {
+                applyParameterChanges();
                 note->start(pitch, velocity);
 
-                const int nbParameters = std::min(parameters.count, note->controls.size());
-                for (int p = 0; p < nbParameters; p++)
-                    parameters[p].set(note->controls[p]);
+                refreshParameters();
             }
         }
         bool onStopNote(float velocity) {
@@ -39,12 +38,22 @@ public:
         }
 
         void onControl(int param, float value) {
-            if (note)
-				note->onControl(param, value);
+            if (note) {
+                applyParameterChanges();
+                if (param >= 0 && param < int(parameters.count)) {
+                    parameters[param].set(value);
+                    note->controls[param].value = static_cast<float>(parameters[param]);
+                }
+                note->onControl(param, value);
+                refreshParameters();
+            }
         }
         void onPreset(int preset) {
-            if (note)
+            if (note) {
+                applyParameterChanges();
                 note->onPreset(preset);
+                refreshParameters();
+            }
         }
 
         void onPitchWheel (int value) { }
@@ -60,8 +69,7 @@ public:
             bool bContinue = false;
             if (note) {
                 const int nbParameters = std::min(parameters.count, note->controls.size());
-                for(int p=0; p<nbParameters; p++)
-                    note->controls[p] = static_cast<float>(parameters[p]);
+                applyParameterChanges();
 
                 // wrap in klang buffer
                 klang::buffer buffer[] = {
@@ -77,8 +85,7 @@ public:
                 if(note->out.channels() == 1)
                     buffer[1] = buffer[0];
 
-                for (int p = 0; p < nbParameters; p++)
-                    parameters[p].set(note->controls[p]);
+                refreshParameters();
             }
             return bContinue;
         }
@@ -91,17 +98,37 @@ public:
         void buttonPressed(int iButton) { }
 
     private:
+        void applyParameterChanges() {
+            if (!note) return;
+            // Note::parameters aliases its Synth's flat cache, so every voice
+            // must use the root's one publication ledger.
+            auto* host = getSynth();
+            host->applyParameterChanges();
+            const unsigned int count = std::min(parameters.count, note->controls.size());
+            for (unsigned int index = 0; index < count; ++index)
+                note->controls[index].value = host->synth.control(index);
+        }
+        void refreshParameters() {
+            if (!note) return;
+            auto* host = getSynth();
+            const unsigned int count = std::min(parameters.count, note->controls.size());
+            float current[128] {};
+            for (unsigned int index = 0; index < count; ++index) current[index] = note->controls[index];
+            for (unsigned int index = 0; index < count; ++index) host->synth.control(index) = current[index];
+            host->refreshParameters();
+        }
         // Declare shared member variables here
         typename SYNTH::Note* note;
     };
 
     template<class TYPE>
     KSynth(TYPE* synth) : synth(synth) {
-        for (int n = 0; n < 128; n++) // create synthesiser's notes
-            notes[n] = new Note<TYPE>(this, synth->notes[n]);
-
         parameters = synth->controls;
         presets = synth->presets;
+        refreshParameters();
+
+        for (int n = 0; n < 128; n++) // create synthesiser's notes
+            notes[n] = new Note<TYPE>(this, synth->notes[n]);
 
         if (klang::graph->isActive())
             debug.graph = klang::graph;
@@ -119,8 +146,7 @@ public:
 
         if (synth) {
             const int nbParameters = std::min(parameters.count, synth.controls());
-            for(int p=0; p<nbParameters; p++)
-                synth.control(p) = static_cast<float>(parameters[p]);
+            applyParameterChanges();
 
             // wrap in klang buffer
             klang::mono::buffer buffers[] = {
@@ -149,26 +175,33 @@ public:
             if (klang::debug.console.length)
                 debug.console = &klang::debug.console;
 
-            for (int p = 0; p < nbParameters; p++)
-                parameters[p].set(synth.control(p));
+            refreshParameters();
         }
     }
 
     void onControl(int parameter, float value) {
         if (synth) {
+            applyParameterChanges();
+            if (parameter >= 0 && parameter < int(parameters.count)) {
+                parameters[parameter].set(value);
+                synth.control(parameter) = static_cast<float>(parameters[parameter]);
+            }
             if (synth.isMono())
                 synth.mono->onControl(parameter, value);
             else
                 synth.stereo->onControl(parameter, value);
+            refreshParameters();
         }
     }
 
     void onPreset(int preset) {
         if (synth) {
+            applyParameterChanges();
             if (synth.isMono())
                 synth.mono->onPreset(preset);
             else
                 synth.stereo->onPreset(preset);
+            refreshParameters();
         }
     }
 
@@ -177,6 +210,16 @@ public:
     //void buttonPressed(int iButton) { }
 
 private:
+    float published[128] {};
+    void applyParameterChanges() {
+        const unsigned int count = std::min(parameters.count, synth.controls());
+        for (unsigned int index = 0; index < count; ++index)
+            if (static_cast<float>(parameters[index]) != published[index]) synth.control(index) = static_cast<float>(parameters[index]);
+    }
+    void refreshParameters() {
+        const unsigned int count = std::min(parameters.count, synth.controls());
+        for (unsigned int index = 0; index < count; ++index) parameters[index].value = published[index] = synth.control(index);
+    }
     // Class to accomodate mono/stereo versions of the synth
     struct Synth {
         Synth(klang::mono::Synth* mono) : mono(mono) { }

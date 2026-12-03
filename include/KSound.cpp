@@ -17,7 +17,7 @@
 
 #define CATCH_ALL                                   \
     catch (...) {                                   \
-        throw;                                      \
+        return 1;                                   \
     }
 
 extern "C" {
@@ -92,11 +92,37 @@ extern "C" {
     }
     FLOAT_FUNCTION soundGetControlValue(void* sound, int parameter) {
         if (!sound) return 0.f;
-        const auto& controls = ((MiniPlugin::Effect*)sound)->parameters;
-        return parameter >= 0 && parameter < controls.count ? (float)controls[parameter].value : 0.f;
+        try { return ((KSound*)sound)->getControlValue(parameter); }
+        catch (...) { return 0.f; }
+    }
+    // Optional reference-control metadata; native ABI records remain flat snapshots.
+    UINT_FUNCTION soundGetControlMetadataVersion(void* sound) { try { return sound ? ((KSound*)sound)->getControlMetadataVersion() : 0; } catch (...) { return 0; } }
+    STRING_FUNCTION soundGetControlKey(void* sound, int index) { try { return sound ? ((KSound*)sound)->getControlKey(index) : ""; } catch (...) { return ""; } }
+    STRING_FUNCTION soundGetControlScope(void* sound, int index) { try { return sound ? ((KSound*)sound)->getControlScope(index) : ""; } catch (...) { return ""; } }
+    INT_FUNCTION soundGetControlScopeStart(void* sound, int index) { try { return sound ? ((KSound*)sound)->getControlScopeStart(index) : 0; } catch (...) { return 0; } }
+    INT_FUNCTION soundGetControlScopeSize(void* sound, int index) { try { return sound ? ((KSound*)sound)->getControlScopeSize(index) : 0; } catch (...) { return 0; } }
+    INT_FUNCTION soundIsControlInput(void* sound, int index) { try { return sound && ((KSound*)sound)->isControlInput(index) ? 1 : 0; } catch (...) { return 0; } }
+    INT_FUNCTION soundGetControlCanonicalIndex(void* sound, int index) { try { return sound ? ((KSound*)sound)->getControlCanonicalIndex(index) : -1; } catch (...) { return -1; } }
+    INT_FUNCTION soundGetPresetValueCount(void* sound, int index) {
+        auto* plugin = (KSound*)sound;
+        return plugin && index >= 0 && index < int(plugin->presets.count) ? int(plugin->presets[index].values.count) : 0;
+    }
+    FLOAT_FUNCTION soundGetPresetControlValue(void* sound, int preset, int index) {
+        auto* plugin = (KSound*)sound;
+        return plugin && preset >= 0 && preset < int(plugin->presets.count) && index >= 0 && index < int(plugin->presets[preset].values.count)
+            ? plugin->presets[preset].values[index] : 0.f;
     }
     // Studio's mini-plugin buffers are planar stereo; mono is duplicated to both outputs.
     INT_FUNCTION soundProcess(void* sound, float** outputBuffers, int numSamples) {
         return effectProcess(sound, nullptr, outputBuffers, numSamples);
+    }
+    // Optional Sound extensions; plain generators need only soundProcess.
+    INT_FUNCTION soundProcessWithInput(void* sound, const float** inputBuffers, float** outputBuffers, int frames) {
+        return effectProcess(sound, inputBuffers, outputBuffers, frames);
+    }
+    INT_FUNCTION soundGetNumPresets(void* sound) { return sound ? ((KSound*)sound)->presets.count : 0; }
+    STRING_FUNCTION soundGetPresetName(void* sound,int index) {
+        auto* plugin=(KSound*)sound;
+        return plugin && index>=0 && index<(int)plugin->presets.count ? plugin->presets[index].name.c_str() : "";
     }
 }

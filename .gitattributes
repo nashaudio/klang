@@ -3,3 +3,5 @@
 * text=auto
 
 include/klang.h text eol=lf
+/ModalResonator.k text eol=lf
+/TB303.k text eol=lf

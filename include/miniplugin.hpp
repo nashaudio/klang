@@ -46,6 +46,9 @@ namespace MiniPlugin::Sound
         GetControlDefaultFunction soundGetControlDefault = nullptr;
         GetControlValueFunction soundGetControlValue = nullptr;
         ProcessFunction soundProcess = nullptr;
+        ProcessWithInputFunction soundProcessWithInput = nullptr;
+        GetNumPresetsFunction soundGetNumPresets = nullptr;
+        GetPresetNameFunction soundGetPresetName = nullptr;
 
         explicit operator bool() const {
             return getMiniPluginABIVersion && getControls && soundCreate && soundDestroy &&
@@ -132,6 +135,9 @@ namespace MiniPlugin::Sound
             api.soundGetControlDefault = resolve<GetControlDefaultFunction>(module, "soundGetControlDefault");
             api.soundGetControlValue = resolve<GetControlValueFunction>(module, "soundGetControlValue");
             api.soundProcess = resolve<ProcessFunction>(module, "soundProcess");
+            api.soundProcessWithInput = resolve<ProcessWithInputFunction>(module, "soundProcessWithInput");
+            api.soundGetNumPresets = resolve<GetNumPresetsFunction>(module, "soundGetNumPresets");
+            api.soundGetPresetName = resolve<GetPresetNameFunction>(module, "soundGetPresetName");
             return api;
         }
     }
@@ -183,6 +189,15 @@ namespace MiniPlugin::Sound
         int process(float** outputBuffers, int frameCount) const {
             return handle ? state->functions.soundProcess(handle, outputBuffers, frameCount) : 1;
         }
+        int processWithInput(const float** inputBuffers,float** outputBuffers,int frameCount) const {
+            if(!handle)return 1;
+            return state->functions.soundProcessWithInput
+                ? state->functions.soundProcessWithInput(handle,inputBuffers,outputBuffers,frameCount)
+                : state->functions.soundProcess(handle,outputBuffers,frameCount);
+        }
+        bool acceptsInput() const {return handle && state->functions.soundProcessWithInput;}
+        int presetCount() const {return handle && state->functions.soundGetNumPresets ? state->functions.soundGetNumPresets(handle) : 0;}
+        const char* presetName(int index) const {return handle && state->functions.soundGetPresetName ? state->functions.soundGetPresetName(handle,index) : "";}
 
         void reset() {
             if (handle) {
