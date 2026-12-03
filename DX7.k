@@ -93,13 +93,14 @@ double Detune(int detune) {
 
 struct {
 	// Output level in units of .75dB
-	const Table<int, 128> Output = FUNCTION(int) { 	
-		y = (x < 20) ? (int[20]) { 0,5,9,13,17,20,23,25,27,29,31,33,35,37,39,41,42,43,45,46 } [x] : 28  + x;
+	const Table<int, 128> Output = [](int x) {
+		constexpr int level[20] = { 0,5,9,13,17,20,23,25,27,29,31,33,35,37,39,41,42,43,45,46 };
+		return x < 20 ? level[x] : 28 + x;
 	};
-	
-	const Table<int, 128> Actual = FUNCTION(int) { 	
-		y = (x < 5)  ? 2 * x 
-		  : (x < 17) ? 5 + x 
+
+	const Table<int, 128> Actual = [](int x) {
+		return (x < 5)  ? 2 * x
+		  : (x < 17) ? 5 + x
 		  : (x < 20) ? 4 + x
 		  			 : 14 + (x >> 1);
 	};
