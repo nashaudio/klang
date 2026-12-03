@@ -5,3 +5,15 @@
 include/klang.h text eol=lf
 /ModalResonator.k text eol=lf
 /TB303.k text eol=lf
+
+# These inputs are distributed byte-for-byte in the SDK archives.
+/include/KEffect.cpp text eol=lf
+/include/KEffect.h text eol=lf
+/include/KSound.cpp text eol=lf
+/include/KSound.h text eol=lf
+/include/KSynth.cpp text eol=lf
+/include/KSynth.h text eol=lf
+/include/miniplugin.h text eol=lf
+/include/miniplugin.hpp text eol=lf
+/include/plugin.h text eol=lf
+/include/wasm.cpp text eol=lf
