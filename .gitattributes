@@ -1,3 +1,8 @@
 * linguist-detectable=true
 * linguist-language=C++
 templates/* linguist-vendored
+
+# Keep the versioned SDK headers byte-identical on Windows and other platforms.
+/klang.h text eol=lf
+/templates/juce/effect/Source/klang.h text eol=lf
+/templates/juce/synth/Source/klang.h text eol=lf
